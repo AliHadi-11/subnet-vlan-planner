@@ -1,4 +1,6 @@
 # Subnet & VLAN Planner
+
+**[Open the live demo](https://alihadi-11.github.io/subnet-vlan-planner/)**
 Plan IPv4 subnets and check address overlap without connecting to a network. This lightweight tool is for learning and preparing address plans, not discovering devices or changing live network settings.
 
 ## Try it
