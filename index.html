@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An offline IPv4 subnet and VLAN planner.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WVjxQRb/GYNOQr+2Iwum30V7eo5AYnFfM19hMC26rGQ=' 'sha256-oYde2XfGFayXxLNTpcRtIWgkl9d4M2z5qVIh+1bsKgQ='; style-src 'sha256-P/9daiO/lPyf6IeavGSMuEG0unfNXKJEECI8GlwvDF4='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Subnet &amp; VLAN Planner</title>
+<style>:root{color-scheme:dark;--bg:#101421;--panel:#1a2031;--ink:#f6f7ff;--muted:#b9c4df;--line:#39435c;--lime:#d9ff88;--warn:#ffc89a;--violet:#b9acff;--radius:18px;font:16px/1.55 system-ui,sans-serif}*,*:before,*:after{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#252649 0,transparent 42%),var(--bg);color:var(--ink)}main{width:min(1120px,calc(100% - 2rem));margin:0 auto;padding:3.2rem 0 2rem}header{padding:0 0 2rem}.eyebrow{display:inline-block;font:700 .75rem/1.4 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--lime);border:1px solid #57744b;border-radius:99px;padding:.36rem .68rem}h1{font-size:clamp(2.45rem,6vw,4.6rem);letter-spacing:-.067em;line-height:1.04;margin:.6rem 0 .7rem}header p,.hint,footer{color:var(--muted);max-width:64ch;margin:.45rem 0 0}.layout{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);gap:1rem;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem;min-width:0}.panel h2{font-size:1.16rem;letter-spacing:-.015em;margin:0 .2rem .7rem 0}.small{font-size:.88rem}.fields{display:grid;gap:.7rem}.field{display:grid;gap:.25rem}label{font-size:.87rem;font-weight:650}input{min-width:0;width:100%;font:inherit;color:var(--ink);background:#111725;border:1px solid var(--line);border-radius:9px;padding:.56rem .64rem}input::placeholder{color:#aab6d2}input:focus-visible,button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--violet);outline-offset:3px}button{font:inherit;font-size:.88rem;font-weight:700;color:var(--ink);background:#26304a;border:1px solid #526181;border-radius:9px;padding:.49rem .71rem;min-height:2.45rem;cursor:pointer}button:hover{background:#34415f}.primary{color:#1a2510;background:var(--lime);border-color:var(--lime)}.primary:hover{background:#edffbf}.actions{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0 0}button:disabled{opacity:.55;cursor:not-allowed}.tools{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;align-items:baseline}.tools .actions{margin:0}.notice{color:var(--warn);margin:.6rem 0 0;overflow-wrap:anywhere}.notice:empty{display:none}.count{color:var(--lime);font-size:.82rem;font-weight:700;margin:.8rem 0 .5rem}.scroll{overflow-x:auto}.empty{color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:1.2rem;margin:.6rem 0}table{border-collapse:collapse;width:100%;min-width:690px;font-size:.87rem}th{text-align:left;color:var(--muted);font-size:.74rem;white-space:nowrap}td,th{padding:.62rem .54rem;border-bottom:1px solid var(--line);vertical-align:top}td{max-width:16ch;overflow-wrap:anywhere}.mono{font-family:ui-monospace,monospace;white-space:nowrap}td small{display:block;color:var(--muted);font-size:.75rem}.flag{color:var(--warn);font-weight:700}#alerts ul{padding-left:1.25rem;margin:.35rem 0}.foot{padding:0 .2rem;margin-top:1rem;font-size:.84rem}a{color:var(--violet)}.delete{font-size:.76rem;min-height:2rem;padding:.16rem .48rem}@media(max-width:760px){main{padding:1.6rem 0 1rem}.layout{grid-template-columns:1fr}.panel{padding:1rem}}</style>
+</head>
+<body>
+<main>
+<header><div class="eyebrow">Offline network planning</div><h1>Subnet &amp; VLAN Planner</h1><p>Sketch an IPv4 address plan, review collisions, and export it without connecting to your network.</p></header>
+<div class="layout">
+<section class="panel" aria-labelledby="input-heading"><h2 id="input-heading">Add a subnet</h2>
+<form id="builder" novalidate>
+<div class="fields">
+<div class="field"><label for="vlan">VLAN ID</label><input id="vlan" name="vlan" required inputmode="numeric" placeholder="10" maxlength="4" autocomplete="off"></div>
+<div class="field"><label for="label">Label <span class="hint small">(optional)</span></label><input id="label" name="label" placeholder="Office" maxlength="48" autocomplete="off"></div>
+<div class="field"><label for="cidr">IPv4 CIDR</label><input id="cidr" name="cidr" required placeholder="192.168.10.0/24" maxlength="18" aria-describedby="cidr-help" autocomplete="off" spellcheck="false"><p id="cidr-help" class="hint small">Host addresses are normalized to the subnet boundary.</p></div>
+</div>
+<div class="actions"><button class="primary" type="submit">Add subnet</button><button id="example" type="button">Load example</button></div>
+<p class="notice" id="input-message" role="alert"></p></form></section>
+<section class="panel" aria-labelledby="plan-heading">
+<div class="tools"><h2 id="plan-heading">Address plan</h2><div class="actions"><button type="button" id="export" disabled>Export JSON</button><button type="button" id="clear" disabled>Clear plan</button></div></div>
+<p id="count" class="count" aria-live="polite"></p>
+<p id="empty" class="empty">No entries yet. Add a subnet or load the fictional example to see an overlap.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Subnet table; scroll horizontally if needed"><table id="table" hidden><thead><tr><th scope="col">Label</th><th scope="col">VLAN</th><th scope="col">Network / mask</th><th scope="col">Usable addresses</th><th scope="col">Broadcast</th><th scope="col">Host count</th><th scope="col">Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="notice small" id="alerts" aria-live="polite"></div>
+</section></div>
+<footer><p class="foot">IPv4 only. /31 ranges assume point-to-point use; /32 is a single host route. No network probes, requests, telemetry or browser storage. A downloaded plan stays on your device.</p></footer>
+<noscript><p>JavaScript is needed for local subnet calculations.</p></noscript></main>
+<script id="planner-core">const Planner = (() => {
+  const MAX = 0xffffffff;
+  const octet = /^(0|[1-9][0-9]{0,2})$/;
+  function parseIP(value) {
+    if (typeof value !== "string") throw new Error("Enter an IPv4 address.");
+    const parts = value.split(".");
+    if (parts.length !== 4 || parts.some(p => !octet.test(p) || Number(p) > 255))
+      throw new Error("Use four decimal IPv4 octets from 0 to 255, without leading zeros.");
+    return parts.reduce((a, p) => a * 256 + Number(p), 0);
+  }
+  function formatIP(n) {
+    if (!Number.isInteger(n) || n < 0 || n > MAX) throw new Error("Invalid IPv4 value.");
+    return [24, 16, 8, 0].map(shift => (n >>> shift) & 255).join(".");
+  }
+  function parseCIDR(value) {
+    if (typeof value !== "string") throw new Error("Enter an IPv4 CIDR.");
+    const [address, bits, extra] = value.trim().split("/");
+    if (extra !== undefined || !/^(0|[1-9]|[12][0-9]|3[0-2])$/.test(bits ?? ""))
+      throw new Error("Enter a CIDR prefix from /0 to /32, for example 192.168.10.0/24.");
+    const ip = parseIP(address);
+    const prefix = Number(bits);
+    const size = 2 ** (32 - prefix);
+    const start = Math.floor(ip / size) * size;
+    const end = start + size - 1;
+    const regular = prefix <= 30;
+    return {
+      start, end, prefix, size, canonical: formatIP(start) + "/" + prefix,
+      normalized: ip !== start, netmask: formatIP(MAX - size + 1),
+      firstHost: formatIP(regular ? start + 1 : start),
+      lastHost: formatIP(regular ? end - 1 : end),
+      broadcast: regular ? formatIP(end) : null,
+      usable: regular ? size - 2 : size,
+      mode: regular ? "Standard" : prefix === 31 ? "Point-to-point" : "Single host"
+    };
+  }
+  function parseVlan(value) {
+    const s = String(value ?? "").trim();
+    if (!/^[1-9][0-9]{0,3}$/.test(s) || Number(s) > 4094)
+      throw new Error("Enter a VLAN ID from 1 to 4094, without leading zeros.");
+    return Number(s);
+  }
+  function conflicts(rows) {
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      for (let j = i + 1; j < rows.length; j++) {
+        const a = rows[i], b = rows[j];
+        const overlap = a.start <= b.end && b.start <= a.end;
+        const duplicateVlan = a.vlan === b.vlan;
+        if (overlap || duplicateVlan) out.push({i, j, overlap, duplicateVlan});
+      }
+    }
+    return out;
+  }
+  return Object.freeze({parseIP, formatIP, parseCIDR, parseVlan, conflicts});
+})();</script>
+<script>(() => {
+  const el = id => document.getElementById(id);
+  const form = el("builder"), body = el("rows"), table = el("table"), notice = el("input-message");
+  const count = el("count"), alerts = el("alerts"), empty = el("empty"), save = el("export"), clear = el("clear");
+  const cidr = el("cidr"), vlan = el("vlan"), name = el("label");
+  let rows = [];
+  const addText = (parent, tag, text, cls) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (cls) node.className = cls;
+    parent.append(node);
+    return node;
+  };
+  function render() {
+    const collisions = Planner.conflicts(rows);
+    const bad = new Set(collisions.flatMap(({i,j}) => [i,j]));
+    const meaningful = rows.length > 0;
+    table.hidden = !meaningful; empty.hidden = meaningful; save.disabled = clear.disabled = !meaningful;
+    count.textContent = rows.length + (rows.length === 1 ? " subnet" : " subnets") + " • " + collisions.length + (collisions.length === 1 ? " flagged pair" : " flagged pairs");
+    body.replaceChildren(); alerts.replaceChildren();
+    rows.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      body.append(tr);
+      const label = addText(tr, "td", r.label);
+      if (bad.has(i)) addText(label, "small", "Review conflict", "flag");
+      addText(tr, "td", String(r.vlan), "mono");
+      const net = addText(tr, "td", r.canonical, "mono");
+      addText(net, "small", r.netmask, "mono");
+      if (r.normalized) addText(net, "small", "Normalized");
+      const use = addText(tr, "td", r.firstHost, "mono");
+      if (r.firstHost !== r.lastHost) addText(use, "small", "to " + r.lastHost, "mono");
+      addText(use, "small", r.mode);
+      addText(tr, "td", r.broadcast ?? "—", "mono");
+      addText(tr, "td", String(r.usable), "mono");
+      const td = document.createElement("td"), button = document.createElement("button");
+      button.type = "button"; button.className = "delete"; button.textContent = "Remove";
+      button.setAttribute("aria-label", "Remove subnet " + (i + 1) + ": " + r.label);
+      button.addEventListener("click", () => { rows.splice(i,1); render(); cidr.focus(); });
+      td.append(button); tr.append(td);
+    });
+    if (collisions.length) {
+      addText(alerts, "p", "Review these pairs. Duplicate VLAN IDs may be intentional across different sites or trunks.");
+      const list = document.createElement("ul"); alerts.append(list);
+      collisions.forEach(({i,j,overlap,duplicateVlan}) => {
+        const detail = [overlap ? "overlapping address ranges" : "", duplicateVlan ? "duplicate VLAN ID " + rows[i].vlan : ""].filter(Boolean).join("; ");
+        addText(list, "li", rows[i].label + " (" + rows[i].canonical + ") and " + rows[j].label + " (" + rows[j].canonical + "): " + detail + ".");
+      });
+    }
+  }
+  form.addEventListener("submit", event => {
+    event.preventDefault(); notice.textContent = "";
+    if (rows.length >= 64) { notice.textContent = "This planner supports 64 entries. Remove a row before adding more."; return; }
+    let id, subnet;
+    try { id = Planner.parseVlan(vlan.value); } catch (e) { notice.textContent = e.message; vlan.focus(); return; }
+    try { subnet = Planner.parseCIDR(cidr.value); } catch (e) { notice.textContent = e.message; cidr.focus(); return; }
+    rows.push({...subnet, vlan:id, label:name.value.trim().slice(0,48) || "VLAN " + id});
+    form.reset(); render(); vlan.focus();
+  });
+  el("example").addEventListener("click", () => {
+    if (rows.length) { notice.textContent = "Clear the current plan before loading the fictional example."; return; }
+    rows = [[10,"Office","192.168.10.0/24"],[20,"Guests","192.168.20.0/24"],[30,"Lab","192.168.20.128/26"]].map(([vlan,label,subnet]) => ({vlan,label,...Planner.parseCIDR(subnet)}));
+    notice.textContent = ""; render();
+  });
+  clear.addEventListener("click", () => {
+    if (rows.length && !window.confirm("Clear every subnet in this plan?")) return;
+    rows = []; notice.textContent = ""; render();
+  });
+  save.addEventListener("click", () => {
+    const clean = rows.map(({label,vlan,canonical,netmask,firstHost,lastHost,broadcast,usable,mode}) => ({label,vlan,cidr:canonical,netmask,firstHost,lastHost,broadcast,usable,mode}));
+    const blob = new Blob([JSON.stringify({schemaVersion:1,subnets:clean},null,2) + "\n"], {type:"application/json"});
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href=url; a.download="subnet-vlan-plan.json"; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  render();
+})();</script>
+</body>
+</html>
